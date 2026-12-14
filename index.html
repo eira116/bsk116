@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>热搜模拟</title>
+    <style>
+        /* 基础重置 */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: #f5f5f5; display: flex; justify-content: center; }
+        
+        /* 手机模拟容器 */
+        #app { width: 100%; max-width: 480px; height: 100vh; background-color: #fff; position: relative; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+
+        /* ================= P1 热搜页面 ================= */
+        #page1 { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; }
+        
+        /* P1 头部渐变背景 */
+        .p1-header { 
+            background: linear-gradient(135deg, #c5c1f3 0%, #5a50ee 100%); 
+            padding: 40px 20px 20px 20px; 
+            color: white; 
+            position: relative;
+        }
+        .p1-header-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; margin-bottom: 20px; }
+        .p1-title-logo { font-size: 32px; font-weight: bold; font-style: italic; text-align: center; letter-spacing: 2px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2);}
+        .p1-subtitle { text-align: center; font-size: 12px; background: rgba(255,255,255,0.2); display: inline-block; padding: 2px 8px; border-radius: 10px; margin-top: 5px; left: 50%; position: relative; transform: translateX(-50%); }
+        
+        /* ★ 新增：P1 免责声明样式 */
+        .p1-disclaimer { 
+            text-align: center; 
+            font-size: 10px; 
+            color: rgba(255, 255, 255, 0.65); 
+            margin-top: 10px; 
+            transform: scale(0.92);
+        }
+
+        /* P1 导航栏 */
+        .p1-nav { display: flex; justify-content: space-around; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 15px; color: #666; }
+        .p1-nav div { padding: 5px 10px; cursor: pointer; position: relative; }
+        .p1-nav div.active { font-weight: bold; color: #333; font-size: 16px; }
+        .p1-nav div.active::after { content: ''; position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%); width: 20px; height: 3px; background-color: #ff8200; border-radius: 2px; }
+
+        /* P1 列表 */
+        .p1-list { padding: 0 15px; flex: 1; }
+        .p1-item { display: flex; align-items: center; padding: 15px 0; border-bottom: 1px solid #f8f8f8; cursor: pointer; }
+        .p1-item-rank { width: 25px; font-size: 18px; font-weight: bold; font-style: italic; color: #999; text-align: left; }
+        /* 前三名颜色 */
+        .p1-item:nth-child(1) .p1-item-rank { color: #ff3b30; }
+        .p1-item:nth-child(2) .p1-item-rank { color: #ff9500; }
+        .p1-item:nth-child(3) .p1-item-rank { color: #ffcc00; }
+        
+        .p1-item-content { flex: 1; font-size: 16px; color: #333; font-weight: 500; display: flex; align-items: center;}
+        .p1-tag { font-size: 10px; color: #fff; background-color: #ff3b30; padding: 1px 3px; border-radius: 3px; margin-left: 8px; transform: scale(0.9); }
+        .p1-tag.new { background-color: #ff3b30; }
+        .p1-tag.boil { background-color: #ff8200; }
+        .p1-item-meta { font-size: 12px; color: #999; margin-left: 10px; font-weight: normal; }
+
+        /* ================= P2 详情页面 ================= */
+        #page2 { width: 100%; height: 100%; display: none; flex-direction: column; background-color: #f5f5f5; position: absolute; top: 0; left: 0; z-index: 10; }
+        
+        /* P2 顶部导航 */
+        .p2-top-nav { background-color: #fff; display: flex; align-items: center; padding: 10px 15px; border-bottom: 1px solid #eee; }
+        .p2-back-btn { font-size: 20px; color: #333; cursor: pointer; margin-right: 15px; font-weight: bold; }
+        .p2-search-bar { flex: 1; background-color: #f5f5f5; border-radius: 20px; padding: 8px 15px; font-size: 14px; color: #333; display: flex; justify-content: space-between; }
+        
+        /* P2 话题头部 */
+        .p2-topic-header { background-color: #fff; padding: 20px 15px; margin-bottom: 10px; }
+        .p2-topic-title { font-size: 20px; font-weight: bold; color: #333; margin-bottom: 10px; }
+        .p2-topic-stats { font-size: 12px; color: #999; display: flex; justify-content: space-between; margin-bottom: 15px; }
+        .p2-topic-controls { display: flex; gap: 10px; }
+        .p2-btn-control { padding: 5px 12px; background-color: #fff5e6; color: #ff8200; border-radius: 15px; font-size: 13px; border: 1px solid #ffe0b2; }
+
+        /* P2 帖子列表区 */
+        .p2-feed { flex: 1; overflow-y: auto; padding-bottom: 60px; }
+        
+        /* 帖子卡片 */
+        .post-card { background-color: #fff; padding: 15px; margin-bottom: 10px; }
+        .post-header { display: flex; align-items: center; margin-bottom: 10px; }
+        .post-avatar { width: 40px; height: 40px; border-radius: 50%; background-color: #ccc; margin-right: 10px; display: flex; justify-content: center; align-items: center; color: white; font-size: 12px; overflow: hidden;}
+        .post-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .post-user-info { display: flex; flex-direction: column; min-width: 0; }
+        .post-username { font-size: 15px; color: #333; font-weight: bold; display: flex; align-items: center; flex-wrap: wrap; row-gap: 4px;}
+        .v-badge { color: #ff8200; font-size: 14px; margin-left: 5px; font-weight: normal;}
+        .post-time { font-size: 12px; color: #999; margin-top: 2px; }
+        
+        /* 超话标签 */
+        .topic-tag { 
+            display: inline-block; 
+            background-color: #e8f4ff; 
+            color: #1e88e5; 
+            font-size: 11px; 
+            padding: 1px 6px; 
+            border-radius: 3px; 
+            margin-left: 6px; 
+            vertical-align: middle; 
+            font-weight: 500;
+            transform: scale(0.92);
+            transform-origin: left center;
+            white-space: nowrap;
+        }
+
+        /* 帖子内容里的话题标签（蓝色） */
+        .post-topic { color: #1e88e5; }
+
+        /* 置顶标签 */
+        .pinned-tag { background-color: #ffebeb; color: #ff3b30; font-size: 10px; padding: 2px 4px; border-radius: 3px; margin-right: 5px; transform: scale(0.9); }
+        
+        /* 帖子内容 */
+        .post-content { font-size: 15px; color: #333; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; margin-bottom: 10px; }
+        
+        /* 互动栏 */
+        .post-actions { display: flex; justify-content: space-around; border-top: 1px solid #f8f8f8; padding-top: 10px; font-size: 13px; color: #666; }
+        .action-btn { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        
+        /* 评论输入区 (固定在底部) */
+        .p2-input-area { position: absolute; bottom: 0; left: 0; width: 100%; background-color: #fff; border-top: 1px solid #eee; padding: 10px 15px; display: flex; gap: 10px; align-items: center;}
+        .p2-input { flex: 1; background-color: #f5f5f5; border: none; border-radius: 20px; padding: 10px 15px; font-size: 14px; outline: none; }
+        .p2-submit-btn { background-color: #ff8200; color: #fff; border: none; border-radius: 20px; padding: 8px 15px; font-size: 14px; cursor: pointer; }
+        .p2-submit-btn:active { background-color: #e67500; }
+
+        /* 用户新发的评论样式 */
+        .comment-card { background-color: #fff; padding: 15px; border-bottom: 1px solid #f8f8f8; }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- ================= 第一页 (热搜榜) ================= -->
+    <div id="page1">
+        <div class="p1-header">
+            <div class="p1-header-top">
+                <span>&lt;</span>
+                <span>👤 ...</span>
+            </div>
+            <div class="p1-title-logo">今日热点</div>
+            <div class="p1-subtitle">懂你的热点雷达</div>
+            
+            <!-- ★ 新增：第一页免责声明 -->
+            <div class="p1-disclaimer">声明：剧情需要纯属编造</div>
+        </div>
+        
+        <div class="p1-nav">
+            <div>我的</div>
+            <div class="active">趋势</div>
+            <div>吃瓜</div>
+            <div>摸鱼</div>
+            <div>冲浪</div>
+        </div>
+
+        <div class="p1-list">
+            <!-- 词条1：可点击跳转 -->
+            <div class="p1-item" onclick="goToPage2()">
+                <div class="p1-item-rank">1</div>
+                <div class="p1-item-content">
+                    seventeen 夫胜宽暂停活动
+                    <span class="p1-tag boil">烫</span>
+                </div>
+            </div>
+            <!-- 词条2-5：不可跳转，随便生成 -->
+            <div class="p1-item">
+                <div class="p1-item-rank">2</div>
+                <div class="p1-item-content">
+                    火星发现外星人遗留的WiFi密码
+                    <span class="p1-tag new">新</span>
+                </div>
+            </div>
+            <div class="p1-item">
+                <div class="p1-item-rank">3</div>
+                <div class="p1-item-content">
+                    某高校食堂大妈用炒菜勺击退野生奥特曼
+                </div>
+            </div>
+            <div class="p1-item">
+                <div class="p1-item-rank">4</div>
+                <div class="p1-item-content">
+                    专家建议年轻人每天多睡25小时
+                </div>
+            </div>
+            <div class="p1-item">
+                <div class="p1-item-rank">5</div>
+                <div class="p1-item-content">
+                    男子因长得太帅被强制要求交税
+                    <span class="p1-tag">热</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 第二页 (详情讨论区) ================= -->
+    <div id="page2">
+        <!-- 顶部导航 -->
+        <div class="p2-top-nav">
+            <div class="p2-back-btn" onclick="goToPage1()">&lt;</div>
+            <div class="p2-search-bar">
+                <span>#曝seventeen 夫胜宽暂停活动#</span>
+                <span>✕</span>
+            </div>
+            <div style="margin-left:10px; font-weight:bold;">...</div>
+        </div>
+
+        <!-- 话题头部 -->
+        <div class="p2-topic-header">
+            <div class="p2-topic-title">#seventeen 夫胜宽暂停活动#</div>
+            <div class="p2-topic-stats">
+                <span>阅读量 4736.8万 讨论量 5809</span>
+                <span>声明：剧情需要纯属编造</span>
+            </div>
+            <div class="p2-topic-controls">
+                <div class="p2-btn-control">实时上升</div>
+                <div class="p2-btn-control">关注人动态</div>
+            </div>
+        </div>
+
+        <!-- 帖子列表区 -->
+        <div class="p2-feed" id="feed-container">
+            <!-- 置顶帖 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background-color: #333; color: #fff; font-weight: bold;">T</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            <span class="pinned-tag">置顶</span>
+                            济州日报 <span class="v-badge">V</span>
+                        </div>
+                        <div class="post-time">2小时前 来自 客户端</div>
+                    </div>
+                </div>
+                <div class="post-content">【紧急新闻】
+今日，SEVENTEEN所属公司DLEPIS Entertainment突然发布公告，称成员胜宽因“个人原因”暂停活动，具体回归日期未定。公告中未说明详细情况，仅表示“请粉丝给予理解与支持”。
+
+这是胜宽出道以来首次无期限暂停活动。此前，他刚完成新一轮世界巡演，状态看似良好。
+
+公告发布后，公司股价小幅波动，粉丝社区出现大量猜测。截至发稿，胜宽本人及公司均未作出进一步回应。
+
+我们将持续关注事件进展。2026年10月26日报道。</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 116</div>
+                    <div class="action-btn">👍 9898</div>
+                </div>
+            </div>
+
+            <!-- Bo_o11wan 的超话帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: linear-gradient(135deg, #82a1d3, #b8c9e8); color: #fff; font-weight: bold;">B</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            Bo_o11wan_1998 <span class="v-badge">V</span> <span class="topic-tag">SEUNGKWAN 夫胜宽超话</span>
+                        </div>
+                        <div class="post-time">1小时前 娱乐博主 已编辑</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+感谢大家一直以来的陪伴。
+本站尊重胜宽的一切选择，相机会和心意一起暂时搁置。
+无论未来如何，我们都愿你平安喜乐。</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 218</div>
+                    <div class="action-btn">👍 3612</div>
+                </div>
+            </div>
+
+            <!-- 娱乐小表妹 的帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: linear-gradient(135deg, #ff9a9e, #fecfef); color: #fff; font-weight: bold;">娱</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            娱乐小表妹
+                        </div>
+                        <div class="post-time">52分钟前 来自 iPhone 15 Pro</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+这么突然？</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 56</div>
+                    <div class="action-btn">👍 892</div>
+                </div>
+            </div>
+
+            <!-- 不想出门行不行 的帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: linear-gradient(135deg, #a18cd1, #fbc2eb); color: #fff; font-weight: bold;">不</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            不想出门行不行
+                        </div>
+                        <div class="post-time">32分钟前 来自 iPhone客户端</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+那么敏感善良的人被这样对待……你们造谣的人都会遭到报应的……</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 12</div>
+                    <div class="action-btn">👍 156</div>
+                </div>
+            </div>
+
+            <!-- 今天也没抓到人 的帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: linear-gradient(135deg, #43e97b, #38f9d7); color: #fff; font-weight: bold;">今</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            今天也没抓到人
+                        </div>
+                        <div class="post-time">15分钟前 来自 网页版</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+非得把人逼到这份上啊？收集这些损害名誉的证据抓你们一抓一个准知豆不。</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 76</div>
+                    <div class="action-btn">👍 203</div>
+                </div>
+            </div>
+
+            <!-- 用户77532616423 的帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: #bbb; color: #fff; font-weight: bold;">7</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            用户77532616423
+                        </div>
+                        <!-- ★ 修改：去除了这里的“微博”二字 -->
+                        <div class="post-time">3分钟前 来自 网页版</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+有没有知情人士知道究竟发生什么了啊？！</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 13</div>
+                    <div class="action-btn">👍 24</div>
+                </div>
+            </div>
+
+            <!-- RebEccA- 的帖子 -->
+            <div class="post-card">
+                <div class="post-header">
+                    <div class="post-avatar" style="background: linear-gradient(135deg, #f6d365, #fda085); color: #fff; font-weight: bold;">R</div>
+                    <div class="post-user-info">
+                        <div class="post-username">
+                            RebEccA-
+                        </div>
+                        <div class="post-time">1分钟前 来自 iPhone 13</div>
+                    </div>
+                </div>
+                <div class="post-content"><span class="post-topic">#SEVENTEEN 夫胜宽暂停活动#</span>
+最近几日我一直在思考
+我做摄影这一行是想取得什么成果？
+难道是成为别人造谣的工具吗？又或者是成为伤害尊敬前辈的利器吗？
+既然发展的结果已经背离了我的预期，我想，可能是我不太适合这份工作吧。
+胜宽前辈真的是一个很好的人。既然已经暂停了活动，我恳请大家不要再做捕风捉影的讨论了。
+无论他是什么原因做出这个决定，我希望他一切都好。</div>
+                <div class="post-actions">
+                    <div class="action-btn">↗ 分享</div>
+                    <div class="action-btn">💬 342</div>
+                    <div class="action-btn">👍 5819</div>
+                </div>
+            </div>
+            
+            <!-- 用户评论区将插入在这里 -->
+        </div>
+
+        <!-- 底部评论输入框 -->
+        <div class="p2-input-area">
+            <input type="text" id="comment-input" class="p2-input" placeholder="发一条友善的评论...">
+            <button class="p2-submit-btn" onclick="submitComment()">发送</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 页面切换逻辑
+    function goToPage2() {
+        document.getElementById('page1').style.display = 'none';
+        document.getElementById('page2').style.display = 'flex';
+    }
+
+    function goToPage1() {
+        document.getElementById('page2').style.display = 'none';
+        document.getElementById('page1').style.display = 'flex';
+    }
+
+    // 评论/发帖功能
+    function submitComment() {
+        const input = document.getElementById('comment-input');
+        const text = input.value.trim();
+        
+        if (text === '') {
+            alert('请输入内容！');
+            return;
+        }
+
+        // 获取评论区容器
+        const feedContainer = document.getElementById('feed-container');
+        
+        // 创建新的评论卡片
+        const newPost = document.createElement('div');
+        newPost.className = 'comment-card';
+        
+        // 生成当前时间
+        const now = new Date();
+        const timeStr = `${now.getMonth() + 1}-${now.getDate()} ${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+        // 插入HTML结构 (模拟普通用户发帖)
+        newPost.innerHTML = `
+            <div class="post-header">
+                <div class="post-avatar" style="background-color: #82a1d3;">我</div>
+                <div class="post-user-info">
+                    <div class="post-username">热心网友</div>
+                    <div class="post-time">${timeStr} 来自 网页端</div>
+                </div>
+            </div>
+            <div class="post-content">${text}</div>
+        `;
+
+        // 将新帖子追加到列表最下方 (因为顶部是置顶帖)
+        feedContainer.appendChild(newPost);
+
+        // 清空输入框
+        input.value = '';
+
+        // 滚动到底部
+        feedContainer.scrollTo({
+            top: feedContainer.scrollHeight,
+            behavior: 'smooth'
+        });
+    }
+
+    // 支持回车键发送
+    document.getElementById('comment-input').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') {
+            submitComment();
+        }
+    });
+</script>
+
+</body>
+</html>
